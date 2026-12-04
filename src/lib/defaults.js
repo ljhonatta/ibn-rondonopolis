@@ -29,6 +29,7 @@ export const DEFAULT_VIRADA = {
   ativo: true,
   data: '2026-12-31',
   horario: '22:00',
+  grupo: 'https://chat.whatsapp.com/BVWwR5gbqdOAI74uDgjbn2',
   titulo: 'Culto da Virada',
   texto: 'Vamos começar 2027 juntos, na presença de Deus. Confirme sua presença e venha com a sua família!',
 }

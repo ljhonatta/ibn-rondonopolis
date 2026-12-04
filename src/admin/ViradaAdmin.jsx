@@ -11,11 +11,13 @@ const fone = (w = '') => (w.replace(/\D/g, '').length <= 11 ? `55${w}` : w)
 function csv(rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const linhas = [
-    ['Nome', 'WhatsApp', 'Pessoas', 'Perfil', 'Observação', 'Confirmou no WhatsApp', 'Data da confirmação'],
-    ...rows.map((r) => [r.nome, r.whatsapp, r.pessoas, r.perfil, r.observacao, r.confirmado_whatsapp ? 'Sim' : 'Não', new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' })]),
+    ['Nome', 'WhatsApp', 'Total de pessoas', 'Adultos', 'Crianças', 'Perfil', 'Observação', 'Confirmou no WhatsApp', 'Data da confirmação'],
+    ...rows.map((r) => [r.nome, r.whatsapp, r.pessoas, r.pessoas - r.criancas, r.criancas, r.perfil, r.observacao, r.confirmado_whatsapp ? 'Sim' : 'Não', new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' })]),
     [],
     ['Total de confirmações', rows.length],
     ['Total de pessoas', rows.reduce((s, r) => s + r.pessoas, 0)],
+    ['Adultos', rows.reduce((s, r) => s + r.pessoas - r.criancas, 0)],
+    ['Crianças', rows.reduce((s, r) => s + r.criancas, 0)],
   ]
   const txt = '﻿' + linhas.map((l) => l.map(esc).join(';')).join('\r\n')
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })), download: `culto-da-virada-${hojeISO()}.csv` })
@@ -46,6 +48,7 @@ function Config({ onSalvo }) {
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label><span className="mb-1 block text-sm font-semibold">Data do culto</span><input type="date" className="field" value={v.data} onChange={(e) => setV({ ...v, data: e.target.value })} /></label>
         <label><span className="mb-1 block text-sm font-semibold">Horário (opcional)</span><input type="time" className="field" value={v.horario} onChange={(e) => setV({ ...v, horario: e.target.value })} /></label>
+        <label className="sm:col-span-2"><span className="mb-1 block text-sm font-semibold">Link do grupo do WhatsApp (para onde a pessoa vai depois de confirmar)</span><input className="field" placeholder="https://chat.whatsapp.com/..." value={v.grupo || ''} onChange={(e) => setV({ ...v, grupo: e.target.value.trim().split('?')[0] })} /></label>
         <label className="sm:col-span-2"><span className="mb-1 block text-sm font-semibold">Título</span><input className="field" value={v.titulo} onChange={(e) => setV({ ...v, titulo: e.target.value })} /></label>
         <label className="sm:col-span-2"><span className="mb-1 block text-sm font-semibold">Texto do convite</span><textarea rows={3} className="field" value={v.texto} onChange={(e) => setV({ ...v, texto: e.target.value })} /></label>
       </div>
@@ -68,6 +71,14 @@ export default function ViradaAdmin() {
     return (rows || []).filter((r) => !q || r.nome.toLowerCase().includes(q) || r.whatsapp.includes(q))
   }, [rows, busca])
   const pessoas = (rows || []).reduce((s, r) => s + r.pessoas, 0)
+  const criancas = (rows || []).reduce((s, r) => s + r.criancas, 0)
+
+  async function ajustarCriancas(r, delta) {
+    const n = Math.min(r.pessoas, Math.max(0, r.criancas + delta))
+    if (n === r.criancas) return
+    setRows(rows.map((x) => (x.id === r.id ? { ...x, criancas: n } : x)))
+    await supabase.from('virada_confirmacoes').update({ criancas: n }).eq('id', r.id)
+  }
 
   async function marcar(r) {
     setRows(rows.map((x) => (x.id === r.id ? { ...x, confirmado_whatsapp: !x.confirmado_whatsapp } : x)))
@@ -82,14 +93,22 @@ export default function ViradaAdmin() {
 
   return (
     <Panel titulo="Culto da Virada" ajuda="Quem confirmou presença pelo site. Exporte a planilha para enviar ao pessoal da igreja." acao={<button onClick={() => csv(rows || [])} className="btn-red"><Download size={18} /> Exportar planilha</button>}>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-2xl bg-ink p-4 text-white">
           <p className="text-xs font-semibold uppercase tracking-wider text-white/50">Confirmações</p>
           <p className="mt-1 font-display text-3xl font-extrabold">{rows ? rows.length : '…'}</p>
         </div>
         <div className="rounded-2xl bg-brand p-4 text-white">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/80"><Users size={14} /> Total de pessoas</p>
+          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/80"><Users size={14} /> Pessoas</p>
           <p className="mt-1 font-display text-3xl font-extrabold">{rows ? pessoas : '…'}</p>
+        </div>
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink/45">Adultos</p>
+          <p className="mt-1 font-display text-3xl font-extrabold">{rows ? pessoas - criancas : '…'}</p>
+        </div>
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink/45">Crianças</p>
+          <p className="mt-1 font-display text-3xl font-extrabold">{rows ? criancas : '…'}</p>
         </div>
       </div>
 
@@ -108,13 +127,19 @@ export default function ViradaAdmin() {
             <li key={r.id} className="rounded-2xl bg-white p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold">{r.nome} <span className="font-normal text-ink/50">· {r.pessoas} {r.pessoas === 1 ? 'pessoa' : 'pessoas'}</span></p>
+                  <p className="font-semibold">{r.nome} <span className="font-normal text-ink/50">· {r.pessoas} {r.pessoas === 1 ? 'pessoa' : 'pessoas'}{r.criancas > 0 && ` (${r.pessoas - r.criancas} ${r.pessoas - r.criancas === 1 ? 'adulto' : 'adultos'}, ${r.criancas} ${r.criancas === 1 ? 'criança' : 'crianças'})`}</span></p>
                   <p className="text-sm text-ink/55">{r.whatsapp} · {r.perfil} · {new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' })}</p>
                   {r.observacao && <p className="mt-1 text-sm text-ink/70">“{r.observacao}”</p>}
                 </div>
                 <button onClick={() => remover(r)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink/30 hover:bg-brand-soft hover:text-brand" aria-label="Remover"><Trash2 size={17} /></button>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-mist py-0.5 pl-3 pr-0.5 text-xs font-bold text-ink/70">
+                  Crianças
+                  <button onClick={() => ajustarCriancas(r, -1)} className="grid h-7 w-7 place-items-center rounded-full hover:bg-white" aria-label="Menos crianças">−</button>
+                  <span className="w-4 text-center">{r.criancas}</span>
+                  <button onClick={() => ajustarCriancas(r, 1)} className="grid h-7 w-7 place-items-center rounded-full hover:bg-white" aria-label="Mais crianças">+</button>
+                </span>
                 <button onClick={() => marcar(r)} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${r.confirmado_whatsapp ? 'bg-emerald-600 text-white' : 'border border-ink/15 text-ink/60'}`}>
                   <Check size={14} /> {r.confirmado_whatsapp ? 'Confirmou no WhatsApp' : 'Marcar: confirmou no WhatsApp'}
                 </button>

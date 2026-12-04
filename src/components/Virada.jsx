@@ -103,7 +103,7 @@ function Popup() {
   const { site } = useSite()
   const v = useVirada()
   const d = dataVirada(v.virada)
-  const [f, setF] = useState({ nome: '', whatsapp: '', pessoas: 1, perfil: 'Visitante', observacao: '', website: '' })
+  const [f, setF] = useState({ nome: '', whatsapp: '', pessoas: 1, criancas: 0, perfil: 'Visitante', observacao: '', website: '' })
   const [estado, setEstado] = useState('form') // form | enviando | ok
   const [erro, setErro] = useState('')
 
@@ -112,8 +112,10 @@ function Popup() {
     return () => { document.body.style.overflow = '' }
   }, [])
 
+  // Depois de confirmar, a pessoa entra no grupo do Culto da Virada (sem grupo cadastrado, vai para o WhatsApp da igreja)
   const mensagem = `Olá! Sou ${f.nome.trim()} e confirmo minha presença no ${v.virada.titulo} (${d.longa})${f.pessoas > 1 ? ` com ${f.pessoas} pessoas` : ''}. 🙌`
-  const linkWhats = waLink(site.whatsapp, mensagem)
+  const destino = v.virada.grupo || waLink(site.whatsapp, mensagem)
+  const adultos = f.pessoas - f.criancas
 
   async function enviar(e) {
     e.preventDefault()
@@ -123,13 +125,13 @@ function Popup() {
     try {
       if (hasSupabase) {
         await insert('virada_confirmacoes', {
-          nome: f.nome.trim(), whatsapp: f.whatsapp.trim(), pessoas: f.pessoas, perfil: f.perfil, observacao: f.observacao.trim() || null,
+          nome: f.nome.trim(), whatsapp: f.whatsapp.trim(), pessoas: f.pessoas, criancas: f.criancas, perfil: f.perfil, observacao: f.observacao.trim() || null,
         })
       }
       salvarEstado({ confirmado: true })
       setEstado('ok')
       // Segue para o WhatsApp da igreja para confirmar (o botão fica como reserva)
-      setTimeout(() => { window.location.href = linkWhats }, 1600)
+      setTimeout(() => { window.location.href = destino }, 1800)
     } catch {
       setEstado('form')
       setErro('Não conseguimos salvar agora. Tente de novo ou confirme direto pelo WhatsApp.')
@@ -163,8 +165,8 @@ function Popup() {
           <div className="px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 text-center">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500 text-white"><Check size={30} /></span>
             <p className="mt-4 text-lg font-semibold">Presença registrada! Que alegria ter você com a gente.</p>
-            <p className="mt-1 text-sm text-ink/60">Agora é só confirmar no WhatsApp da igreja.</p>
-            <a href={linkWhats} className="btn mt-6 w-full bg-[#25D366] text-white">Confirmar no WhatsApp</a>
+            <p className="mt-1 text-sm text-ink/60">{v.virada.grupo ? 'Agora entre no grupo do Culto da Virada para receber as novidades.' : 'Agora é só confirmar no WhatsApp da igreja.'}</p>
+            <a href={destino} className="btn mt-6 w-full bg-[#25D366] text-white">{v.virada.grupo ? 'Entrar no grupo do WhatsApp' : 'Confirmar no WhatsApp'}</a>
           </div>
         ) : (
           <form onSubmit={enviar} className="space-y-3 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5">
@@ -175,11 +177,25 @@ function Popup() {
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-mist p-3 pl-4">
               <span className="text-sm font-semibold">Quantas pessoas vêm<br className="sm:hidden" /> com você (contando você)?</span>
               <div className="flex shrink-0 items-center gap-2">
-                <button type="button" onClick={() => setF({ ...f, pessoas: Math.max(1, f.pessoas - 1) })} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm" aria-label="Menos"><Minus size={18} /></button>
+                <button type="button" onClick={() => setF((x) => { const p = Math.max(1, x.pessoas - 1); return { ...x, pessoas: p, criancas: Math.min(x.criancas, p) } })} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm" aria-label="Menos pessoas"><Minus size={18} /></button>
                 <span className="w-7 text-center font-display text-xl font-extrabold">{f.pessoas}</span>
-                <button type="button" onClick={() => setF({ ...f, pessoas: Math.min(30, f.pessoas + 1) })} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm" aria-label="Mais"><Plus size={18} /></button>
+                <button type="button" onClick={() => setF((x) => ({ ...x, pessoas: Math.min(30, x.pessoas + 1) }))} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm" aria-label="Mais pessoas"><Plus size={18} /></button>
               </div>
             </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-mist p-3 pl-4">
+              <span className="text-sm font-semibold">Dessas, quantas<br className="sm:hidden" /> são crianças?</span>
+              <div className="flex shrink-0 items-center gap-2">
+                <button type="button" onClick={() => setF((x) => ({ ...x, criancas: Math.max(0, x.criancas - 1) }))} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm" aria-label="Menos crianças"><Minus size={18} /></button>
+                <span className="w-7 text-center font-display text-xl font-extrabold">{f.criancas}</span>
+                <button type="button" onClick={() => setF((x) => ({ ...x, criancas: Math.min(x.pessoas, x.criancas + 1) }))} disabled={f.criancas >= f.pessoas} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm disabled:opacity-40" aria-label="Mais crianças"><Plus size={18} /></button>
+              </div>
+            </div>
+            {f.pessoas > 1 && (
+              <p className="-mt-1 text-center text-xs font-semibold text-ink/50">
+                {adultos} {adultos === 1 ? 'adulto' : 'adultos'} e {f.criancas} {f.criancas === 1 ? 'criança' : 'crianças'}
+              </p>
+            )}
 
             <div className="grid grid-cols-3 gap-2">
               {['Membro', 'Visitante', 'Primeira vez'].map((p) => (
@@ -192,7 +208,7 @@ function Popup() {
 
             {erro && (
               <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark">
-                {erro} <a href={linkWhats} className="font-bold underline">Abrir WhatsApp</a>
+                {erro} <a href={waLink(site.whatsapp, mensagem)} className="font-bold underline">Abrir WhatsApp</a>
               </p>
             )}
             <button className="btn-red w-full" disabled={estado === 'enviando'}>
