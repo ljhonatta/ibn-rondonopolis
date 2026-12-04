@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Building2, CalendarDays, Church, FileCheck2, HandHeart, History, Home, Images, Inbox, LayoutDashboard, Loader2, LogOut, Menu, Radio, Settings, UserCheck, Users, X,
+  Building2, CalendarDays, PartyPopper, Church, FileCheck2, HandHeart, History, Home, Images, Inbox, LayoutDashboard, Loader2, LogOut, Menu, Radio, Settings, UserCheck, Users, X,
 } from 'lucide-react'
 import { supabase } from './client'
 import { Logo } from '../components/ui'
@@ -18,6 +18,7 @@ import Auditoria from './Auditoria'
 import Dashboard from './Dashboard'
 import Comprovantes from './Comprovantes'
 import EspacoNovoAdmin from './EspacoNovoAdmin'
+import ViradaAdmin from './ViradaAdmin'
 import { DIAS } from '../lib/defaults'
 import { MINISTERIO_ICONES } from '../components/Ministries'
 
@@ -72,6 +73,7 @@ const TABS = [
     ),
   },
   { id: 'site', grupo: 'Site', label: 'Textos & Pix', icon: Settings, el: () => <SitePanel /> },
+  { id: 'virada', grupo: 'Pessoas', label: 'Culto da Virada', icon: PartyPopper, pode: (p) => p.staff, el: () => <ViradaAdmin /> },
   { id: 'membros', grupo: 'Pessoas', label: 'Membros', icon: UserCheck, pode: (p) => p.super, el: () => <Membros /> },
   { id: 'oracoes', grupo: 'Pessoas', label: 'Orações (membros)', icon: HandHeart, pode: (p) => p.intercessao, el: () => <PedidosMembros /> },
   { id: 'mensagens', grupo: 'Pessoas', label: 'Mensagens', icon: Inbox, pode: (p) => p.intercessao, el: () => <Inbox_ table="mensagens" /> },

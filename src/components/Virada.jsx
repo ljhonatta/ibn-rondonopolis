@@ -1,0 +1,200 @@
+import { createContext, useContext, useEffect, useState } from 'react'
+import { Check, Loader2, Minus, PartyPopper, Plus, Sparkles, X } from 'lucide-react'
+import { useSite } from '../lib/site'
+import { hasSupabase, insert } from '../lib/api'
+import { waLink } from '../lib/utils'
+import { hojeISO } from '../lib/dinheiro'
+
+// Culto da Virada: faixa fixa no topo + pop-up que aparece sozinho na 1ª visita.
+// Confirmação salva no sistema e segue para o WhatsApp da igreja.
+const CHAVE = 'ibn-virada-2026'
+const ViradaContext = createContext(null)
+export const useVirada = () => useContext(ViradaContext)
+
+const lerEstado = () => {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE)) || {}
+  } catch {
+    return {}
+  }
+}
+const salvarEstado = (v) => {
+  try {
+    localStorage.setItem(CHAVE, JSON.stringify({ ...lerEstado(), ...v }))
+  } catch {}
+}
+
+export function dataVirada(v) {
+  const d = new Date(`${v.data}T12:00`)
+  const dia = d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
+  const hora = v.horario ? ` às ${v.horario.replace(':00', 'h').replace(':', 'h')}` : ''
+  return { longa: `${dia}${hora}`, curta: `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}${hora ? ` ·${hora.replace(' às', '')}` : ''}` }
+}
+
+export function ViradaProvider({ children }) {
+  const { virada } = useSite()
+  const ativa = virada?.ativo && hojeISO() <= virada.data
+  const [aberto, setAberto] = useState(false)
+  const [faixa, setFaixa] = useState(() => !lerEstado().faixaFechada)
+
+  // Pop-up sozinho: 1ª visita (ou 3 dias depois de fechar), nunca depois de confirmar
+  useEffect(() => {
+    if (!ativa) return
+    const e = lerEstado()
+    if (e.confirmado || (e.fechadoEm && Date.now() - e.fechadoEm < 3 * 86400000)) return
+    const t = setTimeout(() => setAberto(true), 2500)
+    return () => clearTimeout(t)
+  }, [ativa])
+
+  const mostraFaixa = ativa && faixa
+  useEffect(() => {
+    document.documentElement.style.setProperty('--faixa', mostraFaixa ? '44px' : '0px')
+  }, [mostraFaixa])
+
+  const value = {
+    ativa,
+    virada,
+    mostraFaixa,
+    abrir: () => setAberto(true),
+    fechar: () => (setAberto(false), salvarEstado({ fechadoEm: Date.now() })),
+    fecharFaixa: () => (setFaixa(false), salvarEstado({ faixaFechada: true })),
+  }
+  return (
+    <ViradaContext.Provider value={value}>
+      {children}
+      {ativa && aberto && <Popup />}
+    </ViradaContext.Provider>
+  )
+}
+
+// Faixa no topo do site (fica dentro do cabeçalho fixo)
+export function FaixaVirada() {
+  const v = useVirada()
+  if (!v?.mostraFaixa) return null
+  const d = dataVirada(v.virada)
+  return (
+    <div className="relative h-11 overflow-hidden bg-gradient-to-r from-brand-dark via-brand to-brand-dark text-white">
+      <div className="container-site flex h-full items-center justify-center gap-2 pr-10 text-[13px] sm:gap-4 sm:text-sm">
+        <Sparkles size={16} className="hidden shrink-0 sm:block" />
+        <p className="min-w-0 truncate font-semibold">
+          <span className="sm:hidden">{v.virada.titulo} · {d.curta}</span>
+          <span className="hidden sm:inline">Você vai participar do {v.virada.titulo} com a gente? {d.longa}</span>
+        </p>
+        <button onClick={v.abrir} className="shrink-0 rounded-full bg-white px-3 py-1 font-display text-[11px] font-extrabold uppercase tracking-wider text-brand transition hover:bg-ink hover:text-white sm:px-4 sm:text-xs">
+          <span className="sm:hidden">Confirmar</span><span className="hidden sm:inline">Confirmar presença</span>
+        </button>
+      </div>
+      <button onClick={v.fecharFaixa} className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center text-white/70 hover:text-white" aria-label="Fechar aviso">
+        <X size={16} />
+      </button>
+    </div>
+  )
+}
+
+function Popup() {
+  const { site } = useSite()
+  const v = useVirada()
+  const d = dataVirada(v.virada)
+  const [f, setF] = useState({ nome: '', whatsapp: '', pessoas: 1, perfil: 'Visitante', observacao: '', website: '' })
+  const [estado, setEstado] = useState('form') // form | enviando | ok
+  const [erro, setErro] = useState('')
+
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = '' }
+  }, [])
+
+  const mensagem = `Olá! Sou ${f.nome.trim()} e confirmo minha presença no ${v.virada.titulo} (${d.longa})${f.pessoas > 1 ? ` com ${f.pessoas} pessoas` : ''}. 🙌`
+  const linkWhats = waLink(site.whatsapp, mensagem)
+
+  async function enviar(e) {
+    e.preventDefault()
+    if (f.website) return
+    setErro('')
+    setEstado('enviando')
+    try {
+      if (hasSupabase) {
+        await insert('virada_confirmacoes', {
+          nome: f.nome.trim(), whatsapp: f.whatsapp.trim(), pessoas: f.pessoas, perfil: f.perfil, observacao: f.observacao.trim() || null,
+        })
+      }
+      salvarEstado({ confirmado: true })
+      setEstado('ok')
+      // Segue para o WhatsApp da igreja para confirmar (o botão fica como reserva)
+      setTimeout(() => { window.location.href = linkWhats }, 1600)
+    } catch {
+      setEstado('form')
+      setErro('Não conseguimos salvar agora. Tente de novo ou confirme direto pelo WhatsApp.')
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-ink/70 backdrop-blur-sm sm:items-center sm:p-6" onClick={v.fechar}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative max-h-[94svh] w-full max-w-md animate-[fadeUp_.4s_ease-out_both] overflow-y-auto overscroll-contain rounded-t-[2rem] bg-white sm:rounded-[2rem]"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Confirmar presença no ${v.virada.titulo}`}
+      >
+        <div className="relative overflow-hidden bg-ink px-6 pb-7 pt-8 text-white">
+          <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-brand/40 blur-3xl" />
+          <div className="absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-brand/25 blur-3xl" />
+          <button onClick={v.fechar} className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Fechar">
+            <X size={20} />
+          </button>
+          <p className="relative flex items-center gap-2 font-display text-xs font-bold uppercase tracking-[.25em] text-brand">
+            <PartyPopper size={16} /> {d.longa}
+          </p>
+          <h2 className="relative mt-3 font-display text-[1.7rem] font-black uppercase leading-[1.05]">
+            Você vai participar do <span className="script block text-[1.35em] normal-case leading-[1.05] text-brand">{v.virada.titulo.replace(/^Culto da /i, 'Culto da ')}</span>
+          </h2>
+          <p className="relative mt-3 text-[15px] leading-relaxed text-white/75">{v.virada.texto}</p>
+        </div>
+
+        {estado === 'ok' ? (
+          <div className="px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-7 text-center">
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500 text-white"><Check size={30} /></span>
+            <p className="mt-4 text-lg font-semibold">Presença registrada! Que alegria ter você com a gente.</p>
+            <p className="mt-1 text-sm text-ink/60">Agora é só confirmar no WhatsApp da igreja.</p>
+            <a href={linkWhats} className="btn mt-6 w-full bg-[#25D366] text-white">Confirmar no WhatsApp</a>
+          </div>
+        ) : (
+          <form onSubmit={enviar} className="space-y-3 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
+            <input required minLength={2} className="field" placeholder="Seu nome" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} autoComplete="name" />
+            <input required type="tel" inputMode="tel" className="field" placeholder="WhatsApp com DDD" value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} autoComplete="tel" />
+
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-mist p-3 pl-4">
+              <span className="text-sm font-semibold">Quantas pessoas vêm<br className="sm:hidden" /> com você (contando você)?</span>
+              <div className="flex shrink-0 items-center gap-2">
+                <button type="button" onClick={() => setF({ ...f, pessoas: Math.max(1, f.pessoas - 1) })} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm" aria-label="Menos"><Minus size={18} /></button>
+                <span className="w-7 text-center font-display text-xl font-extrabold">{f.pessoas}</span>
+                <button type="button" onClick={() => setF({ ...f, pessoas: Math.min(30, f.pessoas + 1) })} className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm" aria-label="Mais"><Plus size={18} /></button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {['Membro', 'Visitante', 'Primeira vez'].map((p) => (
+                <button key={p} type="button" onClick={() => setF({ ...f, perfil: p })} className={`min-h-[44px] rounded-xl text-sm font-semibold transition ${f.perfil === p ? 'bg-ink text-white' : 'bg-mist text-ink/70'}`}>
+                  {p}
+                </button>
+              ))}
+            </div>
+            <input className="field" placeholder="Observação (opcional)" value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} maxLength={500} />
+
+            {erro && (
+              <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark">
+                {erro} <a href={linkWhats} className="font-bold underline">Abrir WhatsApp</a>
+              </p>
+            )}
+            <button className="btn-red w-full" disabled={estado === 'enviando'}>
+              {estado === 'enviando' ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Sim, eu vou!
+            </button>
+            <button type="button" onClick={v.fechar} className="w-full py-1 text-sm font-medium text-ink/45 hover:text-ink">Agora não</button>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}

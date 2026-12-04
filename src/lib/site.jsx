@@ -5,6 +5,7 @@ import {
   DEFAULT_CULTOS,
   DEFAULT_EVENTOS,
   DEFAULT_LIVE,
+  DEFAULT_VIRADA,
   DEFAULT_MINISTERIOS,
   DEFAULT_SITE,
 } from './defaults'
@@ -12,6 +13,7 @@ import {
 const initial = {
   site: DEFAULT_SITE,
   live: DEFAULT_LIVE,
+  virada: DEFAULT_VIRADA,
   cultos: DEFAULT_CULTOS,
   eventos: DEFAULT_EVENTOS,
   ministerios: DEFAULT_MINISTERIOS,
@@ -48,6 +50,7 @@ export function SiteProvider({ children }) {
         const next = {
           site: { ...DEFAULT_SITE, ...(kv.site || {}) },
           live: { ...DEFAULT_LIVE, ...(kv.live || {}) },
+          virada: { ...DEFAULT_VIRADA, ...(kv.virada || {}) },
           cultos: cultos?.length ? cultos : DEFAULT_CULTOS,
           eventos: eventos || [],
           ministerios: ministerios?.length ? ministerios : DEFAULT_MINISTERIOS,

@@ -24,6 +24,15 @@ export const DEFAULT_SITE = {
   drive_api_key: '',
 }
 
+// Culto da Virada: faixa no topo + pop-up de confirmação (editável no admin)
+export const DEFAULT_VIRADA = {
+  ativo: true,
+  data: '2026-12-31',
+  horario: '',
+  titulo: 'Culto da Virada',
+  texto: 'Vamos começar 2027 juntos, na presença de Deus. Confirme sua presença e venha com a sua família!',
+}
+
 // Link da live: com ativo=true aparece o badge AO VIVO + player.
 export const DEFAULT_LIVE = {
   url: 'https://www.youtube.com/live/3m2OShzPKmU',

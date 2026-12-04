@@ -14,6 +14,7 @@ import Give from './components/Give'
 import Contact from './components/Contact'
 import Location from './components/Location'
 import Footer, { WhatsFab } from './components/Footer'
+import { ViradaProvider } from './components/Virada'
 
 // O painel só é baixado quando alguém acessa /admin.
 const Admin = lazy(() => import('./admin/Admin'))
@@ -23,6 +24,7 @@ const EspacoNovo = lazy(() => import('./components/EspacoNovoPublico'))
 function Home() {
   return (
     <SiteProvider>
+      <ViradaProvider>
       <Header />
       <main>
         <Hero />
@@ -38,6 +40,7 @@ function Home() {
       </main>
       <Footer />
       <WhatsFab />
+      </ViradaProvider>
     </SiteProvider>
   )
 }

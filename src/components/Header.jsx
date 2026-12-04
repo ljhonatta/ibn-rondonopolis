@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { Logo } from './ui'
+import { FaixaVirada } from './Virada'
 
 const LINKS = [
   ['#quem-somos', 'Quem somos'],
@@ -30,10 +31,11 @@ export default function Header() {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
-        scrolled || open ? 'bg-ink/90 py-2 shadow-lg shadow-black/20 backdrop-blur-md' : 'bg-transparent py-4'
+        scrolled || open ? 'bg-ink/90 shadow-lg shadow-black/20 backdrop-blur-md' : 'bg-transparent'
       }`}
     >
-      <div className="container-site flex items-center justify-between gap-4">
+      <FaixaVirada />
+      <div className={`container-site flex items-center justify-between gap-4 transition-all duration-500 ${scrolled || open ? 'py-2' : 'py-4'}`}>
         <a href="#inicio" className="h-11 sm:h-12" onClick={() => setOpen(false)}>
           <Logo className="h-full w-auto text-[17px] sm:text-[19px]" />
         </a>
@@ -68,7 +70,7 @@ export default function Header() {
         className={`grid transition-all duration-500 lg:hidden ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
         <nav className="overflow-hidden" aria-label="Menu móvel">
-          <div className="container-site flex h-[calc(100dvh-64px)] flex-col gap-1 overflow-y-auto pb-8 pt-4">
+          <div className="container-site flex h-[calc(100dvh-64px-var(--faixa,0px))] flex-col gap-1 overflow-y-auto pb-8 pt-4">
             {LINKS.map(([href, label], i) => (
               <a
                 key={href}

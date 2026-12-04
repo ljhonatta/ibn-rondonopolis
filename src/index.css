@@ -14,7 +14,7 @@
   html.app, html.app body { overflow-x: hidden; overscroll-behavior: none; touch-action: pan-y; width: 100%; }
   html.app #root { overflow-x: hidden; }
   body { @apply font-sans text-ink antialiased; text-rendering: optimizeLegibility; }
-  section[id] { scroll-margin-top: 72px; }
+  section[id] { scroll-margin-top: calc(72px + var(--faixa, 0px)); }
   ::selection { background: #E3262E; color: #fff; }
 }
 
