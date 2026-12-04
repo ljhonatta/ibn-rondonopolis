@@ -40,9 +40,14 @@ export function ViradaProvider({ children }) {
   const [aberto, setAberto] = useState(false)
   const [faixa, setFaixa] = useState(() => !lerEstado().faixaFechada)
 
+  // Link de divulgação (ibnrondonopolis.com/virada): abre o pop-up na hora, sempre
+  useEffect(() => {
+    if (ativa && location.pathname.replace(/\/$/, '') === '/virada') setAberto(true)
+  }, [ativa])
+
   // Pop-up sozinho: 1ª visita (ou 3 dias depois de fechar), nunca depois de confirmar
   useEffect(() => {
-    if (!ativa) return
+    if (!ativa || location.pathname.replace(/\/$/, '') === '/virada') return
     const e = lerEstado()
     if (e.confirmado || (e.fechadoEm && Date.now() - e.fechadoEm < 3 * 86400000)) return
     const t = setTimeout(() => setAberto(true), 2500)

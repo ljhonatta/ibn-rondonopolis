@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "gallery": "node scripts/gallery.mjs",
-    "build": "node scripts/gallery.mjs && vite build && cp dist/index.html dist/404.html",
+    "build": "node scripts/gallery.mjs && vite build && cp dist/index.html dist/404.html && node scripts/paginas.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
