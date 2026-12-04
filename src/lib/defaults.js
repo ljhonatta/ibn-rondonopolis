@@ -28,7 +28,7 @@ export const DEFAULT_SITE = {
 export const DEFAULT_VIRADA = {
   ativo: true,
   data: '2026-12-31',
-  horario: '',
+  horario: '22:00',
   titulo: 'Culto da Virada',
   texto: 'Vamos começar 2027 juntos, na presença de Deus. Confirme sua presença e venha com a sua família!',
 }

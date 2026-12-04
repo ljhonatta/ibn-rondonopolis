@@ -27,8 +27,11 @@ const salvarEstado = (v) => {
 export function dataVirada(v) {
   const d = new Date(`${v.data}T12:00`)
   const dia = d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
-  const hora = v.horario ? ` às ${v.horario.replace(':00', 'h').replace(':', 'h')}` : ''
-  return { longa: `${dia}${hora}`, curta: `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}${hora ? ` ·${hora.replace(' às', '')}` : ''}` }
+  const h = v.horario ? v.horario.replace(':00', 'h').replace(':', 'h') : ''
+  return {
+    longa: `${dia}${h ? `, a partir das ${h}` : ''}`,
+    curta: `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}${h ? ` · ${h}` : ''}`,
+  }
 }
 
 export function ViradaProvider({ children }) {
@@ -137,30 +140,29 @@ function Popup() {
         aria-modal="true"
         aria-label={`Confirmar presença no ${v.virada.titulo}`}
       >
-        <div className="relative overflow-hidden bg-ink px-6 pb-7 pt-8 text-white">
-          <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-brand/40 blur-3xl" />
-          <div className="absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-brand/25 blur-3xl" />
-          <button onClick={v.fechar} className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Fechar">
+        {/* Arte oficial do culto */}
+        <div className="relative bg-[#f4efe9]">
+          <img src="/img/virada.jpg" alt={`${v.virada.titulo}: ${d.longa}`} className="h-64 w-full object-cover object-[center_52%] sm:h-72" />
+          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" />
+          <button onClick={v.fechar} className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-ink/60 text-white backdrop-blur hover:bg-ink" aria-label="Fechar">
             <X size={20} />
           </button>
-          <p className="relative flex items-center gap-2 font-display text-xs font-bold uppercase tracking-[.25em] text-brand">
-            <PartyPopper size={16} /> {d.longa}
-          </p>
-          <h2 className="relative mt-3 font-display text-[1.7rem] font-black uppercase leading-[1.05]">
-            Você vai participar do <span className="script block text-[1.35em] normal-case leading-[1.05] text-brand">{v.virada.titulo.replace(/^Culto da /i, 'Culto da ')}</span>
-          </h2>
-          <p className="relative mt-3 text-[15px] leading-relaxed text-white/75">{v.virada.texto}</p>
+        </div>
+        <div className="px-6 pt-2 text-center">
+          <h2 className="font-display text-xl font-black uppercase leading-tight">Você vai com a gente?</h2>
+          <p className="mt-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-[#a8741e]"><PartyPopper size={15} /> {d.longa}</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink/65">{v.virada.texto}</p>
         </div>
 
         {estado === 'ok' ? (
-          <div className="px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-7 text-center">
+          <div className="px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 text-center">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500 text-white"><Check size={30} /></span>
             <p className="mt-4 text-lg font-semibold">Presença registrada! Que alegria ter você com a gente.</p>
             <p className="mt-1 text-sm text-ink/60">Agora é só confirmar no WhatsApp da igreja.</p>
             <a href={linkWhats} className="btn mt-6 w-full bg-[#25D366] text-white">Confirmar no WhatsApp</a>
           </div>
         ) : (
-          <form onSubmit={enviar} className="space-y-3 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
+          <form onSubmit={enviar} className="space-y-3 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5">
             <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
             <input required minLength={2} className="field" placeholder="Seu nome" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} autoComplete="name" />
             <input required type="tel" inputMode="tel" className="field" placeholder="WhatsApp com DDD" value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} autoComplete="tel" />
